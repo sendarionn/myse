@@ -9,7 +9,7 @@ const status = document.querySelector("#status")
 const state = {
   nodes: [],
   edges: [],
-  nodeByLabel: new Map(),
+  nodeByPath: new Map(),
   camera: { x: 0, y: 0, scale: 1 },
   dragging: null,
   panning: false,
@@ -30,39 +30,52 @@ function normalize(value) {
   return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("ja")
 }
 
-function addNode(label, parent = null) {
-  const key = normalize(label)
-  if (state.nodeByLabel.has(key)) {
-    const existing = state.nodeByLabel.get(key)
-    if (parent && !state.edges.some((edge) => edge.source === parent && edge.target === existing)) {
-      state.edges.push({ source: parent, target: existing })
-    }
-    return existing
-  }
+function addNode(label, parent = null, query = null) {
+  const key = `${parent?.id || "root"}\0${normalize(label)}`
+  if (state.nodeByPath.has(key)) return state.nodeByPath.get(key)
 
   const angle = Math.random() * Math.PI * 2
   const distance = parent ? 110 + Math.random() * 50 : 0
   const node = {
     id: crypto.randomUUID(), label, x: (parent?.x || 0) + Math.cos(angle) * distance,
     y: (parent?.y || 0) + Math.sin(angle) * distance, vx: 0, vy: 0,
-    root: !parent, expanded: false, loading: false
+    root: !parent, expanded: false, loading: false,
+    query: query || (parent ? `${parent.query} ${label}` : label)
   }
   state.nodes.push(node)
-  state.nodeByLabel.set(key, node)
+  state.nodeByPath.set(key, node)
   if (parent) state.edges.push({ source: parent, target: node })
   empty.hidden = true
   return node
 }
 
+function addSuggestionPath(suggestion, parent) {
+  const value = suggestion.trim()
+  const prefix = `${parent.query} `
+
+  if (!value.toLocaleLowerCase("ja").startsWith(prefix.toLocaleLowerCase("ja"))) {
+    return addNode(value, parent, value)
+  }
+
+  const suffix = value.slice(prefix.length).trim().split(/\s+/).filter(Boolean)
+  let endNode = parent
+  suffix.forEach((part) => {
+    endNode = addNode(part, endNode, `${endNode.query} ${part}`)
+  })
+  return endNode
+}
+
 async function expandNode(node) {
   if (node.loading) return
   node.loading = true
-  status.textContent = `「${node.label}」のサジェストを取得中`
+  status.textContent = `「${node.query}」のサジェストを取得中`
 
   try {
-    const result = await chrome.runtime.sendMessage({ type: "getSuggestions", query: node.label })
+    const result = await chrome.runtime.sendMessage({ type: "getSuggestions", query: node.query })
     if (result.error) throw new Error(result.error)
-    result.suggestions.filter((item) => normalize(item) !== normalize(node.label)).forEach((item) => addNode(item, node))
+    result.suggestions
+      .filter((item) => normalize(item) !== normalize(node.query))
+      .forEach((item) => addSuggestionPath(item, node))
     node.expanded = true
     status.textContent = result.suggestions.length ? "" : "サジェストが見つかりませんでした"
   } catch (error) {
@@ -152,11 +165,11 @@ form.addEventListener("submit", async (event) => {
   if (!query) return
   const node = addNode(query)
   input.value = ""
-  await expandNode(node)
+  if (node) await expandNode(node)
 })
 
 resetButton.addEventListener("click", () => {
-  state.nodes.length = 0; state.edges.length = 0; state.nodeByLabel.clear()
+  state.nodes.length = 0; state.edges.length = 0; state.nodeByPath.clear()
   state.camera = { x: 0, y: 0, scale: 1 }; empty.hidden = false; status.textContent = ""
 })
 
@@ -188,7 +201,7 @@ canvas.addEventListener("pointerup", async (event) => {
 
   const now = Date.now()
   if (state.lastClick.node === clicked && now - state.lastClick.time < 350) {
-    chrome.tabs.create({ url: `https://www.google.com/search?q=${encodeURIComponent(clicked.label)}` })
+    chrome.tabs.create({ url: `https://www.google.com/search?q=${encodeURIComponent(clicked.query)}` })
     state.lastClick = { node: null, time: 0 }
   } else {
     state.lastClick = { node: clicked, time: now }

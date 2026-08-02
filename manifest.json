@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "myse",
+  "version": "0.1.0",
+  "description": "検索サジェストをネットワーク状に探索するChrome拡張機能",
+  "permissions": [],
+  "host_permissions": [
+    "https://suggestqueries.google.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "myseを開く"
+  }
+}

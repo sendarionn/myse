@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>myse</title>
+    <link rel="stylesheet" href="graph.css">
+  </head>
+  <body>
+    <header>
+      <div class="brand">myse</div>
+      <form id="search-form" autocomplete="off">
+        <input id="query" type="search" placeholder="検索ワード" aria-label="検索ワード">
+        <button type="submit">探索</button>
+      </form>
+      <button id="reset" class="secondary" type="button">リセット</button>
+    </header>
+
+    <main>
+      <canvas id="graph"></canvas>
+      <div id="empty" class="empty">検索ワードを入力</div>
+      <div id="status" role="status" aria-live="polite"></div>
+      <div class="help">クリックで展開 · ダブルクリックでGoogle検索 · ドラッグで移動 · ホイールで拡大縮小</div>
+    </main>
+
+    <script src="graph.js"></script>
+  </body>
+</html>
